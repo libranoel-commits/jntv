@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JN TV · Panel administrador</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050b15;color:#eef8ff;font:16px Arial,sans-serif;padding:22px}
+main{max-width:760px;margin:35px auto;background:#0c1929;border:1px solid #174c70;border-radius:20px;padding:25px;box-shadow:0 15px 55px #0008}
+h1{color:#42d8ff;margin-top:0}.muted{color:#9db4c8;line-height:1.5}
+input,button{width:100%;padding:14px;border-radius:10px;margin:8px 0;font-size:16px}
+input{background:#06101d;color:white;border:1px solid #28506b}button{background:#05aee7;color:#00121d;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#18334b;color:#e8f8ff}.box{background:#081321;border:1px solid #1b3c55;border-radius:13px;padding:17px;margin-top:16px}
+#status{white-space:pre-wrap;color:#74e7ae}.brand{display:flex;align-items:center;gap:15px}.brand img{width:65px;height:65px;object-fit:cover;border-radius:15px}
+</style></head><body><main>
+<div class="brand"><img src="/jntv-icon.png"><div><h1>JN TV · Panel exterior</h1><div class="muted">Administración remota de listas</div></div></div>
+<p class="muted">Inicia sesión con la clave de administrador configurada en Render. Desde aquí puedes publicar o reemplazar la lista M3U que recibirán los dispositivos JN TV.</p>
+<div class="box"><label>Clave de administrador</label><input id="adminKey" type="password" placeholder="ADMIN_KEY"><label>Archivo M3U</label><input id="file" type="file" accept=".m3u,.m3u8,.txt"><label>O pega una URL M3U pública</label><input id="url" type="url" placeholder="https://servidor/lista.m3u"><button id="upload">Publicar lista en JN TV</button><button class="secondary" id="statusBtn">Consultar lista publicada</button><p id="status"></p></div>
+<div class="box"><b>Dispositivos</b><p class="muted">La app muestra un ID virtual y una KEY por dispositivo. La dirección MAC física no puede leerse desde una página web por restricciones de Android y del navegador.</p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), status=t=>$('status').textContent=t;
+$('upload').onclick=async()=>{
+ try{
+  const key=$('adminKey').value.trim();if(!key)throw Error('Introduce la clave de administrador.');
+  let content='';
+  const f=$('file').files[0];
+  if(f)content=await f.text();
+  else if($('url').value.trim()){const r=await fetch('/api/import?url='+encodeURIComponent($('url').value.trim()),{headers:{'x-admin-key':key}});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo importar la URL');content=d.content;}
+  else throw Error('Selecciona un archivo M3U o escribe una URL.');
+  if(!content.includes('#EXTM3U'))throw Error('El archivo no parece una lista M3U válida.');
+  const r=await fetch('/api/playlist',{method:'POST',headers:{'content-type':'application/json','x-admin-key':key},body:JSON.stringify({content})});
+  const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo publicar');
+  status('Lista publicada correctamente. Elementos detectados: '+d.items+'. Los dispositivos la cargarán al abrir JN TV.');
+ }catch(e){status('Error: '+e.message)}
+};
+$('statusBtn').onclick=async()=>{try{const r=await fetch('/api/playlist');const d=await r.json();status(d.exists?'Hay una lista publicada ('+d.items+' elementos).':'Todavía no hay lista publicada.')}catch(e){status('Error: '+e.message)}};
+</script></body></html>
